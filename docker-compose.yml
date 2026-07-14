@@ -1,0 +1,17 @@
+version: "3.9"
+
+services:
+  tg-local-transcriber:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tg-local-transcriber
+    env_file:
+      - .env
+    volumes:
+      # Маунт кода для разработки без пересборки
+      - ./src:/app/src:cached
+      # Маунт для кэша моделей Whisper
+      - ./whisper_models:/app/models
+    stdin_open: true
+    tty: true

@@ -1,0 +1,27 @@
+# Environment
+.env
+
+# Whisper models (can be large)
+whisper_models/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+/.idea/
