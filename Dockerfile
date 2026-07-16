@@ -32,4 +32,4 @@ ENV PYTHONUNBUFFERED=1
 ENV WHISPER_MODELS_PATH=/app/models
 
 # Команда запуска
-CMD ["python", "-m", "pychat"]
+CMD ["python", "-m", "src"]
