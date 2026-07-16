@@ -22,15 +22,12 @@ logger = logging.getLogger(__name__)
 async def handle_voice_message(message: Message) -> None:
     """
     Хендлер для обработки бизнес-сообщений с голосовыми заметками.
+    Отвечает reply-сообщением на исходное голосовое.
     """
-    # 1. Получаем ID бизнес-соединения
     business_connection_id = message.business_connection_id
 
     if not business_connection_id:
-        logger.warning(
-            "business_connection_id отсутствует. "
-            "Возможно, сообщение пришло в обычный чат с ботом, а не через Business API."
-        )
+        logger.warning("business_connection_id отсутствует. Игнорируем.")
         return
 
     logger.info(
@@ -38,19 +35,17 @@ async def handle_voice_message(message: Message) -> None:
         f"(chat: {message.chat.id}, connection: {business_connection_id})"
     )
 
-    # 2. Отправляем ответ ЯВНО через message.bot.send_message
-    # Это гарантирует отсутствие конфликта аргументов
     try:
         await message.bot.send_message(
             chat_id=message.chat.id,
             text="🤖: Принято",
             business_connection_id=business_connection_id,
+            reply_to_message_id=message.message_id,  # <--- ВОТ ЭТО ГЛАВНОЕ ИЗМЕНЕНИЕ
         )
-        logger.info(f"✅ Ответ успешно отправлен в чат {message.chat.id}")
+        logger.info(f"✅ Ответ-реплай успешно отправлен в чат {message.chat.id}")
 
     except Exception as exc:
         logger.error(f"❌ Не удалось отправить ответ в чат {message.chat.id}: {exc}")
-
 
 async def main() -> None:
     """Точка входа в приложение."""
