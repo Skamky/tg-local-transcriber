@@ -1,13 +1,23 @@
 import base64
 import logging
+logging.getLogger("httpx").setLevel(logging.DEBUG)
+logging.getLogger("httpx").addHandler(logging.StreamHandler())
+
+import os
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from openai import OpenAI
 
 from .base import BaseTranscriber
 from ..ffmpeg_processor import FfmpegProcessor
 
+if TYPE_CHECKING:
+    from .gemma import GemmaTranscriber
+
 logger = logging.getLogger(__name__)
+
+
 
 
 class GemmaTranscriber(BaseTranscriber):
@@ -32,6 +42,7 @@ class GemmaTranscriber(BaseTranscriber):
             max_tokens: Макс. количество токенов.
             transcription_prompt: Текстовый запрос для транскрипции.
         """
+        self._lm_studio_url = lm_studio_url
         self._client = OpenAI(
             base_url=lm_studio_url,
             api_key=api_key,
@@ -41,7 +52,77 @@ class GemmaTranscriber(BaseTranscriber):
         self._max_tokens = max_tokens
         self._transcription_prompt = transcription_prompt
         self._ffmpeg_processor = FfmpegProcessor()
+        self._available_models: list[str] = []
+        self._connection_ok = False
 
+    @classmethod
+    def create_from_env(cls) -> "GemmaTranscriber":
+        """Создает GemmaTranscriber на основе переменных окружения.
+        
+        При создании проверяется подключение к LM Studio API
+        и загружается список доступных моделей.
+        """
+        lm_studio_url = os.getenv("LM_STUDIO_URL", "http://localhost:1234/v1")
+        api_key = os.getenv("LM_STUDIO_API_KEY", "lm-studio")
+        model = os.getenv("GEMMA_MODEL", "google/gemma-4-12b-qat")
+        temperature = float(os.getenv("GEMMA_TEMPERATURE", "0.3"))
+        max_tokens = int(os.getenv("GEMMA_MAX_TOKENS", "512"))
+        transcription_prompt = os.getenv(
+            "GEMMA_TRANSCRIPTION_PROMPT",
+            "Расшифруй эту запись и кратко перескажи суть.",
+        )
+        instance = cls(
+            lm_studio_url=lm_studio_url,
+            api_key=api_key,
+            model=model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            transcription_prompt=transcription_prompt,
+        )
+        instance._validate_connection()
+        return instance
+
+    def _validate_connection(self) -> None:
+        """Проверяет подключение к LM Studio API и загружает список моделей.
+        
+        Этот метод вызывается при создании инстанса через create_from_env
+        для раннего обнаружения проблем с подключением.
+        """
+        try:
+            models = self._client.models.list()
+            self._available_models = [m.id for m in models.data]
+            self._connection_ok = True
+            
+            logger.info(f"✅ Подключение к {self._lm_studio_url} успешно")
+            logger.info(f"📦 Доступные модели ({len(self._available_models)}): {self._available_models}")
+            
+            # Проверяем, что нужная модель доступна
+            if self._model not in self._available_models:
+                logger.warning(
+                    f"⚠️ Модель '{self._model}' не найдена в списке доступных. "
+                    f"Возможно, её нужно загрузить в LM Studio."
+                )
+            else:
+                logger.info(f"✅ Модель '{self._model}' доступна")
+                
+        except Exception as e:
+            self._connection_ok = False
+            self._available_models = []
+            logger.error(
+                f"❌ Ошибка подключения к '{self._lm_studio_url}': {e}. "
+                f"Убедитесь, что LM Studio запущен и сервер активен."
+            )
+    
+    @property
+    def available_models(self) -> list[str]:
+        """Возвращает список доступных моделей."""
+        return self._available_models
+    
+    @property
+    def connection_ok(self) -> bool:
+        """Возвращает True если подключение успешно."""
+        return self._connection_ok
+    
     def transcribe_audio(self, audio_path: str) -> str:
         """Расшифровать аудиофайл и вернуть текст.
 

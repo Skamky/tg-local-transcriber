@@ -5,7 +5,7 @@ from pathlib import Path
 from aiogram import Bot, Dispatcher, F
 from aiogram.types import Message
 from dotenv import load_dotenv
-from src.transcribers import WhisperTranscriber
+from src.transcribers import BaseTranscriber, get_transcriber
 
 logging.basicConfig(
     level=logging.INFO,
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 # Глобальная очередь задач и транскрайбер
 transcription_queue = asyncio.Queue()
-transcriber: WhisperTranscriber | None = None
+transcriber: BaseTranscriber | None = None
 
 
 async def worker(worker_id: int):
@@ -101,14 +101,11 @@ async def handle_voice_message(message: Message) -> None:
 async def on_startup(dispatcher: Dispatcher, bot: Bot):
     """Инициализация транскрайбера и запуск воркеров при старте."""
     global transcriber
-    model_size = os.getenv("WHISPER_MODEL_SIZE", "base")
-    models_dir = os.getenv("WHISPER_MODELS_PATH", "/app/models")
-
-    transcriber = WhisperTranscriber(model_size=model_size, models_dir=models_dir)
+    transcriber = get_transcriber()
 
     num_workers = 1
     for i in range(num_workers):
-        asyncio.create_task(worker(i), name=f"whisper_worker_{i}")
+        asyncio.create_task(worker(i), name=f"transcriber_worker_{i}")
     logger.info(f"🚀 Запущено {num_workers} фоновых воркеров.")
 
 

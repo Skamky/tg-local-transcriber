@@ -13,10 +13,13 @@ build:
 	docker build -t $(IMAGE_NAME) .
 
 # Запуск контейнера (с volume для моделей)
+# Флаг --add-host добавляет host.docker.internal для доступа к сервисам на хост-машине
+# Это позволяет контейнеру подключаться к LM Studio, работающему на хост-машине
 run:
 	@echo "🚀 Запуск контейнера..."
 	docker run -d \
 		--name $(CONTAINER_NAME) \
+		--add-host host.docker.internal:host-gateway \
 		--env-file .env \
 		-v $(MODELS_VOLUME):/app/models \
 		--restart unless-stopped \

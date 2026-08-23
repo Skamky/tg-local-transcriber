@@ -1,8 +1,14 @@
 import logging
+import os
 from pathlib import Path
+from typing import TYPE_CHECKING
+
 from faster_whisper import WhisperModel
 
 from .base import BaseTranscriber
+
+if TYPE_CHECKING:
+    from .whisper import WhisperTranscriber
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +21,13 @@ class WhisperTranscriber(BaseTranscriber):
         self._model_size = model_size
         self._models_dir = models_dir
         self._load_model()
+
+    @classmethod
+    def create_from_env(cls) -> "WhisperTranscriber":
+        """Создает WhisperTranscriber на основе переменных окружения."""
+        model_size = os.getenv("WHISPER_MODEL_SIZE", "base")
+        models_dir = os.getenv("WHISPER_MODELS_PATH", "/app/models")
+        return cls(model_size=model_size, models_dir=models_dir)
 
     def _load_model(self) -> None:
         """Загружает модель Whisper."""

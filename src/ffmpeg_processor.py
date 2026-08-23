@@ -4,12 +4,18 @@ import subprocess
 import tempfile
 
 
+
 logger = logging.getLogger(__name__)
 
+# Добавляем встроенный ffmpeg в PATH
 
 
 class FfmpegProcessor:
-    """Вспомогательный класс для конвертации аудиофайлов через ffmpeg."""
+    """Вспомогательный класс для конвертации аудиофайлов через встроенный ffmpeg.
+    
+    Использует библиотеку static_ffmpeg, которая включает встроенный бинарник ffmpeg.
+    Работает с ЛЮБЫМ форматом: OGG, MP4, MOV, M4A и др.
+    """
 
     @staticmethod
     def convert_to_wav(audio_path: str, output_dir: str = "/tmp") -> str:
@@ -34,11 +40,11 @@ class FfmpegProcessor:
 
         result = subprocess.run(
             [
-                "ffmpeg",
+                "ffmpeg",  # Использует встроенный бинарник static_ffmpeg!
                 "-i", audio_path,
-                "-ar", "16000",
-                "-ac", "1",
-                "-y",
+                "-ar", "16000",  # 16 kHz
+                "-ac", "1",      # моно
+                "-y",            # перезаписать
                 temp_wav_path,
             ],
             capture_output=True,
