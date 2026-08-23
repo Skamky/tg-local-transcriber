@@ -1,8 +1,8 @@
 FROM python:3.14-slim
 
-# Устанавливаем ffmpeg для работы с аудио
+# Устанавливаем ffmpeg для работы с аудио (без доп инструментов)
 RUN apt-get update && \
-    apt-get install -y ffmpeg && \
+    apt-get install -y --no-install-recommends ffmpeg && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

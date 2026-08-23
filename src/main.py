@@ -106,8 +106,7 @@ async def on_startup(dispatcher: Dispatcher, bot: Bot):
 
     transcriber = WhisperTranscriber(model_size=model_size, models_dir=models_dir)
 
-    # Запускаем 2 фоновых воркера (параллельная обработка 2 голосовых)
-    num_workers = 2
+    num_workers = 1
     for i in range(num_workers):
         asyncio.create_task(worker(i), name=f"whisper_worker_{i}")
     logger.info(f"🚀 Запущено {num_workers} фоновых воркеров.")

@@ -9,7 +9,7 @@ class BaseTranscriber(ABC):
         """Расшифровать аудиофайл и вернуть текст.
 
         Args:
-            audio_path: Путь к аудиофайлу.
+            audio_path: Путь к аудиофайлу в формате (.ogg).
 
         Returns:
             Расшифрованный текст.
