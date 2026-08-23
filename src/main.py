@@ -36,12 +36,20 @@ async def worker(worker_id: int):
             await message.bot.download(file, destination=temp_file_path)
 
             # 2. Расшифровка (блокирует поток, но это ОК, так как мы в отдельной корутине)
+            # В функции worker() замените вызов transcribe на:
             segments, info = whisper_model.transcribe(
-                temp_file_path,
-                beam_size=5,
-                language="ru",  # Можно убрать для автоопределения
+	            temp_file_path,
+	            beam_size=10,  # Увеличиваем точность поиска
+	            language="ru",
+	            vad_filter=True,  # Отсекаем тишину и шумы
+	            vad_parameters=dict(
+		            min_silence_duration_ms=500,  # Пауза > 0.5с = конец фразы
+		            speech_pad_ms=200,  # Буфер вокруг речи
+	            ),
             )
             text = " ".join([segment.text for segment in segments]).strip()
+
+
 
             # 3. Редактирование сообщения с результатом
             final_text = f"🤖: {text}" if text else "🤖: 😔 Не удалось распознать речь."
