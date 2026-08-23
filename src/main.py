@@ -5,7 +5,7 @@ from pathlib import Path
 from aiogram import Bot, Dispatcher, F
 from aiogram.types import Message
 from dotenv import load_dotenv
-from faster_whisper import WhisperModel
+from src.transcribers import WhisperTranscriber
 
 logging.basicConfig(
     level=logging.INFO,
@@ -13,14 +13,14 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Глобальная очередь задач и модель
+# Глобальная очередь задач и транскрайбер
 transcription_queue = asyncio.Queue()
-whisper_model = None
+transcriber: WhisperTranscriber | None = None
 
 
 async def worker(worker_id: int):
     """Фоновый воркер, который бесконечно забирает задачи из очереди."""
-    global whisper_model
+    global transcriber
     logger.info(f"👷 Воркер #{worker_id} запущен и ожидает задачи...")
 
     while True:
@@ -35,19 +35,9 @@ async def worker(worker_id: int):
             file = await message.bot.get_file(message.voice.file_id)
             await message.bot.download(file, destination=temp_file_path)
 
-            # 2. Расшифровка (блокирует поток, но это ОК, так как мы в отдельной корутине)
-            # В функции worker() замените вызов transcribe на:
-            segments, info = whisper_model.transcribe(
-	            temp_file_path,
-	            beam_size=10,  # Увеличиваем точность поиска
-	            language="ru",
-	            vad_filter=True,  # Отсекаем тишину и шумы
-	            vad_parameters=dict(
-		            min_silence_duration_ms=500,  # Пауза > 0.5с = конец фразы
-		            speech_pad_ms=200,  # Буфер вокруг речи
-	            ),
-            )
-            text = " ".join([segment.text for segment in segments]).strip()
+            # 2. Расшифровка через транскрайбер
+            assert transcriber is not None
+            text = transcriber.transcribe_audio(temp_file_path)
 
 
 
@@ -109,23 +99,12 @@ async def handle_voice_message(message: Message) -> None:
 
 
 async def on_startup(dispatcher: Dispatcher, bot: Bot):
-    """Загрузка модели и запуск воркеров при старте."""
-    global whisper_model
+    """Инициализация транскрайбера и запуск воркеров при старте."""
+    global transcriber
     model_size = os.getenv("WHISPER_MODEL_SIZE", "base")
     models_dir = os.getenv("WHISPER_MODELS_PATH", "/app/models")
 
-    # Создаем директорию для моделей
-    Path(models_dir).mkdir(parents=True, exist_ok=True)
-
-    logger.info(f"🔄 Загрузка faster-whisper модели '{model_size}' в {models_dir}...")
-    # compute_type="int8" критически важен для экономии RAM на CPU
-    whisper_model = WhisperModel(
-        model_size,
-        download_root=models_dir,
-        device="cpu",
-        compute_type="int8"
-    )
-    logger.info("✅ Модель загружена!")
+    transcriber = WhisperTranscriber(model_size=model_size, models_dir=models_dir)
 
     # Запускаем 2 фоновых воркера (параллельная обработка 2 голосовых)
     num_workers = 2
