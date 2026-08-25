@@ -8,6 +8,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from openai import OpenAI
+from openai.types.chat.chat_completion_user_message_param import ChatCompletionUserMessageParam
+from openai.types.chat.chat_completion_content_part_text_param import ChatCompletionContentPartTextParam
+from openai.types.chat.chat_completion_content_part_input_audio_param import (
+    ChatCompletionContentPartInputAudioParam,
+    InputAudio,
+)
 
 from .base import BaseTranscriber
 from ..ffmpeg_processor import FfmpegProcessor
@@ -124,6 +130,13 @@ class GemmaTranscriber(BaseTranscriber):
         return self._connection_ok
     
     def transcribe_audio(self, audio_path: str) -> str:
+        # TODO: Заменить Whisper на нативную аудио-транскрипцию через Gemma 4 12B
+        # Блокер: llama.cpp server не поддерживает input_audio (issue #21868)
+        # Ссылка: https://github.com/ggml-org/llama.cpp/issues/21868
+        # планируется:
+        # Потом: Direct audio → Gemma (end-to-end)
+
+
         """Расшифровать аудиофайл и вернуть текст.
 
         Args:
@@ -141,25 +154,26 @@ class GemmaTranscriber(BaseTranscriber):
                 audio_b64 = base64.b64encode(f.read()).decode()
 
             # Отправляем запрос в LM Studio
+            audio_input = InputAudio(
+                data=audio_b64,
+                format="wav",
+            )
+            audio_part = ChatCompletionContentPartInputAudioParam(
+                type="input_audio",
+                input_audio=audio_input,
+            )
+            text_part = ChatCompletionContentPartTextParam(
+                type="text",
+                text=self._transcription_prompt,
+            )
+            user_message = ChatCompletionUserMessageParam(
+                role="user",
+                content=[audio_part, text_part],
+            )
+
             response = self._client.chat.completions.create(
                 model=self._model,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "audio_url",
-                                "audio_url": {
-                                    "url": f"data:audio/wav;base64,{audio_b64}"
-                                },
-                            },
-                            {
-                                "type": "text",
-                                "text": self._transcription_prompt,
-                            },
-                        ],
-                    }
-                ],
+                messages=[user_message],
                 temperature=self._temperature,
                 max_tokens=self._max_tokens,
             )
